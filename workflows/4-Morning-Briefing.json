@@ -1,0 +1,77 @@
+{
+  "name": "4. Morning Briefing",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Every Morning at 8AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "databaseId": {
+          "__rl": true,
+          "value": "34712819-3fc4-8199-8d57-db17c97631c7",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "options": {
+          "simple": true
+        }
+      },
+      "id": "2",
+      "name": "Get Jobs",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [200, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "let digestLines = [];\nlet jobCount = 0;\n\nfor (let item of $input.all()) {\n  let jsonStr = JSON.stringify(item.json);\n  \n  if (jsonStr.includes('Ready to Apply')) {\n    jobCount++;\n    \n    // Omni-Search for Title\n    let title = \"Data Analyst Role\"; // Fallback\n    if (item.json['Job Title']) title = item.json['Job Title'];\n    else if (item.json.property_Job_Title) title = item.json.property_Job_Title;\n    else if (item.json.properties && item.json.properties['Job Title'] && item.json.properties['Job Title'].title && item.json.properties['Job Title'].title[0]) {\n      title = item.json.properties['Job Title'].title[0].plain_text || \"Data Analyst Role\";\n    }\n    if (typeof title === 'object' && title.plain_text) title = title.plain_text;\n    \n    // Omni-Search for Score\n    let score = \"N/A\";\n    function searchForScore(obj) {\n      if (!obj) return;\n      if (typeof obj === 'number' && obj >= 0 && obj <= 100) score = obj;\n      else if (typeof obj === 'string' && /^(100|[1-9]?[0-9])$/.test(obj.trim())) score = obj.trim();\n      else if (typeof obj === 'object') Object.values(obj).forEach(searchForScore);\n    }\n    searchForScore(item.json);\n    \n    digestLines.push(`- ${title} (Match Score: ${score})`);\n  }\n}\n\nif (jobCount === 0) return []; // Stop workflow if no jobs\n\nreturn [{\n  json: {\n    jobCount: jobCount,\n    digestText: digestLines.join('\\n')\n  }\n}];"
+      },
+      "id": "3",
+      "name": "Create Digest Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [400, 0]
+    },
+    {
+      "parameters": {
+        "fromEmail": "YOUR_GMAIL_ADDRESS@gmail.com",
+        "toEmail": "YOUR_GMAIL_ADDRESS@gmail.com",
+        "subject": "={{ $json.jobCount }} New Jobs Ready to Apply!",
+        "text": "={{ 'Good morning! You have ' + $json.jobCount + ' new jobs fully scored with Cover Letters attached, ready to apply.\\n\\n' + $json.digestText }}",
+        "options": {}
+      },
+      "id": "4",
+      "name": "Send Gmail Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [600, 0]
+    }
+  ],
+  "connections": {
+    "Every Morning at 8AM": {
+      "main": [ [ { "node": "Get Jobs", "type": "main", "index": 0 } ] ]
+    },
+    "Get Jobs": {
+      "main": [ [ { "node": "Create Digest Report", "type": "main", "index": 0 } ] ]
+    },
+    "Create Digest Report": {
+      "main": [ [ { "node": "Send Gmail Alert", "type": "main", "index": 0 } ] ]
+    }
+  }
+}

@@ -1,0 +1,155 @@
+{
+  "name": "3. Asset Generator",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "databaseId": {
+          "__rl": true,
+          "value": "34712819-3fc4-8199-8d57-db17c97631c7",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "options": {
+          "simple": true
+        }
+      },
+      "id": "2",
+      "name": "Get Scored Jobs",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [200, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "let results = [];\nfor (let i = 0; i < $input.all().length; i++) {\n  const item = $input.all()[i];\n  \n  let isScored = JSON.stringify(item.json).includes('Scored');\n  let hasHighScore = false;\n  \n  function searchForScore(obj) {\n    if (!obj) return;\n    if (typeof obj === 'number' && obj >= 80 && obj <= 100) hasHighScore = true;\n    else if (typeof obj === 'string' && /^([8-9][0-9]|100)$/.test(obj.trim())) hasHighScore = true;\n    else if (typeof obj === 'object') {\n      Object.values(obj).forEach(searchForScore);\n    }\n  }\n  searchForScore(item.json);\n  \n  if (isScored && hasHighScore) {\n    let cleanTitle = item.json.property_job_title || item.json['Job Title'] || item.json.property_Job_Title;\n    if (item.json.properties && item.json.properties['Job Title'] && item.json.properties['Job Title'].title && item.json.properties['Job Title'].title[0]) cleanTitle = item.json.properties['Job Title'].title[0].plain_text;\n    if (Array.isArray(cleanTitle)) {\n      if (cleanTitle[0] && cleanTitle[0].plain_text) cleanTitle = cleanTitle[0].plain_text;\n      else if (typeof cleanTitle[0] === 'string') cleanTitle = cleanTitle[0];\n    } else if (typeof cleanTitle === 'object' && cleanTitle !== null && cleanTitle.plain_text) cleanTitle = cleanTitle.plain_text;\n    if (!cleanTitle || String(cleanTitle).trim() === '' || String(cleanTitle) === 'undefined' || String(cleanTitle) === '[]') cleanTitle = 'Data Analyst';\n    \n    let cleanCompany = item.json.property_company || item.json.Company || item.json.property_Company;\n    if (item.json.properties && item.json.properties.Company && item.json.properties.Company.rich_text && item.json.properties.Company.rich_text[0]) cleanCompany = item.json.properties.Company.rich_text[0].plain_text;\n    if (Array.isArray(cleanCompany)) {\n      if (cleanCompany[0] && cleanCompany[0].plain_text) cleanCompany = cleanCompany[0].plain_text;\n      else if (typeof cleanCompany[0] === 'string') cleanCompany = cleanCompany[0];\n    } else if (typeof cleanCompany === 'object' && cleanCompany !== null && cleanCompany.plain_text) cleanCompany = cleanCompany.plain_text;\n    if (!cleanCompany || String(cleanCompany).trim() === '' || String(cleanCompany) === 'undefined' || String(cleanCompany) === '[]') cleanCompany = 'the hiring company';\n\n    let location = '';\n    if (item.json.Location) location = item.json.Location;\n    else if (item.json.property_location) location = item.json.property_location;\n    else if (item.json.property_Location) location = item.json.property_Location;\n    else if (item.json.properties?.Location?.rich_text?.[0]) {\n      location = item.json.properties.Location.rich_text[0].plain_text;\n    }\n    if (Array.isArray(location) && location[0]?.plain_text) location = location[0].plain_text;\n    else if (typeof location === 'object' && location !== null && !Array.isArray(location) && location.plain_text) location = location.plain_text;\n    else if (Array.isArray(location) && typeof location[0] === 'string') location = location[0];\n    if (Array.isArray(location) && location.length === 0) location = '';\n\n    let locLower = String(location || '').toLowerCase();\n    let folder = '';\n    if (locLower.includes('darwin') || locLower.includes('nt')) folder = 'Resumes_Dar';\n    else if (locLower.includes('perth') || locLower.includes('wa')) folder = 'Resumes_Perth';\n    else if (locLower.includes('brisbane') || locLower.includes('qld')) folder = 'Resumes_QLD';\n    else if (locLower.includes('hobart') || locLower.includes('tas')) folder = 'Resumes_TAS';\n    else if (locLower.includes('melbourne') || locLower.includes('vic')) folder = 'Resumes_Vic';\n\n    if (folder === '') continue;\n\n    let titleLower = String(cleanTitle || '').toLowerCase();\n    let file = 'Prafful_Gadadasu_Software Engineer_CV.txt';\n    if (titleLower.includes('c#') || titleLower.includes('.net')) file = 'Prafful_Gadadasu_C#_.Net_SQL_CV.txt';\n    else if (titleLower.includes('full stack') || titleLower.includes('fullstack')) file = 'Prafful_Gadadasu_Full_Stack_.Net_SQL_CV.txt';\n    else if (titleLower.includes('ict') || titleLower.includes('support')) file = 'Prafful_Gadadasu_ICT_CV.txt';\n    else if (titleLower.includes('developer')) file = 'Prafful_Gadadasu_Software Developer_CV.txt';\n    else if (titleLower.includes('data')) file = 'Prafful_Gadadasu_Data_Analyst_CV.txt';\n    else if (titleLower.includes('engineer')) file = 'Prafful_Gadadasu_Software Engineer_CV.txt';\n\n    item.json.ResumePath = `c:\\\\Users\\\\praff\\\\Documents\\\\Documents\\\\Important Docs\\\\Resumes\\\\${folder}\\\\${file}`;\n    item.json.cleanTitle = String(cleanTitle);\n    item.json.cleanCompany = String(cleanCompany);\n\n    results.push({\n      json: item.json,\n      pairedItem: { item: i }\n    });\n  }\n}\nreturn results;"
+      },
+      "id": "3",
+      "name": "Filter Scored Only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [400, 0]
+    },
+    {
+      "parameters": {
+        "executeOnce": false,
+        "command": "={{ 'powershell.exe -NoProfile -Command \"Get-Content -Raw -Path \\'' + $json.ResumePath.replace(/\\\\/g, '\\\\\\\\') + '\\'\"' }}"
+      },
+      "id": "6",
+      "name": "Read Resume",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [600, 0],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer <YOUR_OPENAI_API_KEY>" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "model", "value": "gpt-4o-mini" },
+            { "name": "messages", "value": "={{ [{ role: 'system', content: 'You are an expert cover letter writer for Prafful Gadadasu. Generate a cover letter strictly following the exact template below. Customize the middle content (the numbered bullet points) to align Prafful\\'s skills with the specific Job Details provided, but keep the exact header, conclusion, and formatting structure shown below. CRITICAL RULE: Keep your customized bullet points extremely short and concise (maximum 1 sentence each). The entire final output MUST be under 1800 characters. Do not output any markdown formatting or asterisks, just raw text.\\n\\nTEMPLATE:\\n' + new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) + '\\n\\nMr. Prafful Gadadasu\\n0400 619 888\\npraffultheja@gmail.com\\n\\n' + $('Filter Scored Only').item.json.cleanCompany + '\\n\\nDear Hiring Manager,\\nRe: Application for ' + $('Filter Scored Only').item.json.cleanTitle + ' at ' + $('Filter Scored Only').item.json.cleanCompany + '\\n\\nI am writing to express my strong interest in the ' + $('Filter Scored Only').item.json.cleanTitle + ' position. As a technically skilled Software Engineer with experience in program development, cloud infrastructure, and process automation, I was immediately drawn to this opportunity to leverage my expertise to contribute to your mission.\\n\\nMy background in developing scalable solutions and collaborating directly with business stakeholders has prepared me for a role that demands both robust technical skills and a pragmatic, results-driven approach.\\n\\n1. Key Areas of Technical and Project Expertise\\n[Write 2 short bullet points here based on the job description AND Prafful\\'s resume text, highlighting Prafful\\'s skills like Cloud Platforms, Process Automation, or Infrastructure]\\n\\n2. Collaboration and Professional Adaptability\\n[Write 2 short bullet points here based on the job description AND Prafful\\'s resume text, highlighting Prafful\\'s stakeholder communication, Agile/Scrum experience, or initiative]\\n\\nConclusion\\nMy experience at the intersection of development, cloud deployment, and strategic insight has prepared me to excel in this role. I am eager to apply my technical and collaborative skills to the team at ' + $('Filter Scored Only').item.json.cleanCompany + '.\\n\\nThank you for considering my application. I have attached my resume and welcome the opportunity to discuss my qualifications further.\\n\\nYours sincerely,\\nPrafful Gadadasu' }, { role: 'user', content: 'Job Details: ' + ($('Filter Scored Only').item.json.Rationale || '') + '\\n\\nPRAFFUL RESUME TEXT:\\n' + ($json.stdout || '') }] }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4",
+      "name": "Write Cover Letter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [800, 0],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "let results = [];\nlet filterNodes = $('Filter Scored Only').all();\nfor (let i = 0; i < $input.all().length; i++) {\n  let item = $input.all()[i];\n  if (item.json.error) {\n    item.json.coverLetter = \"Error generating Cover Letter: \" + JSON.stringify(item.json.error);\n  } else {\n    item.json.coverLetter = item.json.choices[0].message.content;\n  }\n  \n  let buff = Buffer.from(item.json.coverLetter, 'utf-8');\n  item.json.coverLetterBase64 = buff.toString('base64');\n  \n  let cleanCompany = 'Company';\n  if (filterNodes[i] && filterNodes[i].json && filterNodes[i].json.cleanCompany) {\n    cleanCompany = filterNodes[i].json.cleanCompany;\n  }\n  \n  let safeFileName = cleanCompany.replace(/[^a-zA-Z0-9]/g, '_');\n  item.json.docxPath = `C:\\\\Users\\\\praff\\\\Documents\\\\Documents\\\\Important Docs\\\\Cover Letters\\\\${safeFileName}_Cover_Letter.docx`;\n  \n  results.push({ json: item.json, pairedItem: { item: i } });\n}\nreturn results;"
+      },
+      "id": "7",
+      "name": "Parse Cover Letter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 0]
+    },
+    {
+      "parameters": {
+        "executeOnce": false,
+        "command": "={{ 'python \"C:\\\\Users\\\\praff\\\\.gemini\\\\antigravity\\\\scratch\\\\job-search-agent\\\\scripts\\\\generate_cover_letter.py\" \"' + $json.coverLetterBase64 + '\" \"' + $json.docxPath + '\"' }}"
+      },
+      "id": "8",
+      "name": "Generate Word Doc",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1200, 0],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "update",
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $('Filter Scored Only').item.json.id }}",
+          "mode": "id"
+        },
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Cover Letter|rich_text",
+              "textContent": "={{ $('Parse Cover Letter').item.json.coverLetter }}"
+            },
+            {
+              "key": "Status|select",
+              "selectValue": "Ready to Apply"
+            }
+          ]
+        }
+      },
+      "id": "5",
+      "name": "Save to Notion",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [1400, 0]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [ [ { "node": "Get Scored Jobs", "type": "main", "index": 0 } ] ]
+    },
+    "Get Scored Jobs": {
+      "main": [ [ { "node": "Filter Scored Only", "type": "main", "index": 0 } ] ]
+    },
+    "Filter Scored Only": {
+      "main": [ [ { "node": "Read Resume", "type": "main", "index": 0 } ] ]
+    },
+    "Read Resume": {
+      "main": [ [ { "node": "Write Cover Letter", "type": "main", "index": 0 } ] ]
+    },
+    "Write Cover Letter": {
+      "main": [ [ { "node": "Parse Cover Letter", "type": "main", "index": 0 } ] ]
+    },
+    "Parse Cover Letter": {
+      "main": [ [ { "node": "Generate Word Doc", "type": "main", "index": 0 } ] ]
+    },
+    "Generate Word Doc": {
+      "main": [ [ { "node": "Save to Notion", "type": "main", "index": 0 } ] ]
+    }
+  }
+}
